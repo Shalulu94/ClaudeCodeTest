@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Investment Calculator</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    header h1 {
+      font-size: 1.9rem;
+      font-weight: 700;
+      color: #0f172a;
+      letter-spacing: -0.5px;
+    }
+
+    header p {
+      color: #64748b;
+      margin-top: 0.3rem;
+      font-size: 0.95rem;
+    }
+
+    .container {
+      max-width: 1300px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* ── Top row: inputs left, chart right ── */
+    .top-row {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 1.5rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #0f172a;
+      margin-bottom: 1.1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* ── Input panel (vertical stack) ── */
+    .input-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.93rem;
+      color: #1e293b;
+      background: #f8fafc;
+      transition: border-color 0.15s;
+      outline: none;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus {
+      border-color: #2563eb;
+      background: #fff;
+    }
+
+    .input-prefix { position: relative; }
+    .input-prefix span {
+      position: absolute;
+      left: 0.65rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #94a3b8;
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
+    .input-prefix input { padding-left: 1.5rem; }
+
+    .input-suffix { position: relative; }
+    .input-suffix span {
+      position: absolute;
+      right: 0.65rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #94a3b8;
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
+    .input-suffix input { padding-right: 2rem; }
+
+    .btn-add {
+      width: 100%;
+      padding: 0.6rem 1rem;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      margin-top: 0.3rem;
+    }
+    .btn-add:hover { background: #1d4ed8; }
+
+    .error-msg {
+      color: #dc2626;
+      font-size: 0.8rem;
+      margin-top: 0.3rem;
+      display: none;
+    }
+
+    /* ── Chart ── */
+    .chart-wrapper {
+      position: relative;
+      height: 400px;
+    }
+
+    /* ── Shared table styles ── */
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.9rem;
+    }
+
+    .btn-clear {
+      padding: 0.35rem 0.9rem;
+      background: #fff;
+      color: #dc2626;
+      border: 1.5px solid #fca5a5;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-clear:hover { background: #fef2f2; }
+
+    .empty-state {
+      text-align: center;
+      color: #94a3b8;
+      padding: 1.5rem 0;
+      font-size: 0.9rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 0.5rem 0.75rem;
+      color: #64748b;
+      font-size: 0.73rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1.5px solid #e2e8f0;
+      white-space: nowrap;
+    }
+
+    thead th.right, tbody td.right { text-align: right; }
+
+    tbody tr { border-bottom: 1px solid #f1f5f9; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #f8fafc; }
+
+    tbody td {
+      padding: 0.6rem 0.75rem;
+      color: #1e293b;
+      vertical-align: middle;
+    }
+
+    .scenario-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      flex-shrink: 0;
+    }
+
+    .scenario-name-cell { display: flex; align-items: center; }
+    .positive { color: #16a34a; font-weight: 600; }
+
+    .btn-remove {
+      padding: 0.28rem 0.65rem;
+      background: #fff;
+      color: #64748b;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-remove:hover {
+      background: #fef2f2;
+      color: #dc2626;
+      border-color: #fca5a5;
+    }
+
+    /* ── Monthly Schedule ── */
+    .schedule-controls {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+
+    .schedule-controls label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    select {
+      padding: 0.45rem 0.75rem;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: #1e293b;
+      background: #f8fafc;
+      outline: none;
+      cursor: pointer;
+    }
+
+    select:focus { border-color: #2563eb; }
+
+    .schedule-scroll {
+      max-height: 420px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+
+    .schedule-scroll table { font-size: 0.84rem; }
+
+    .schedule-scroll thead th {
+      position: sticky;
+      top: 0;
+      background: #f8fafc;
+      z-index: 1;
+    }
+
+    .yr-separator td {
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 700;
+      font-size: 0.78rem;
+      padding: 0.3rem 0.75rem;
+      letter-spacing: 0.03em;
+    }
+
+    .return-cell { color: #2563eb; }
+
+    @media (max-width: 800px) {
+      .top-row { grid-template-columns: 1fr; }
+      .chart-wrapper { height: 300px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Investment Calculator</h1>
+  <p>Compare investment scenarios with compound growth over time</p>
+</header>
+
+<div class="container">
+
+  <!-- Top row: inputs + chart side by side -->
+  <div class="top-row">
+
+    <!-- Input Panel -->
+    <div class="card">
+      <div class="card-title">Add Scenario</div>
+      <div class="input-stack">
+        <div class="field">
+          <label>Scenario Name</label>
+          <input type="text" id="inp-name" placeholder="e.g. S&P 500" maxlength="30">
+        </div>
+        <div class="field">
+          <label>Initial Investment</label>
+          <div class="input-prefix">
+            <span>$</span>
+            <input type="number" id="inp-initial" min="0" step="100" placeholder="10,000">
+          </div>
+        </div>
+        <div class="field">
+          <label>Monthly Contribution</label>
+          <div class="input-prefix">
+            <span>$</span>
+            <input type="number" id="inp-monthly" min="0" step="50" placeholder="500">
+          </div>
+        </div>
+        <div class="field">
+          <label>Annual Return</label>
+          <div class="input-suffix">
+            <span>%</span>
+            <input type="number" id="inp-rate" min="0" max="100" step="0.1" placeholder="8">
+          </div>
+        </div>
+        <div class="field">
+          <label>Time Period</label>
+          <div class="input-suffix">
+            <span>yr</span>
+            <input type="number" id="inp-years" min="1" max="50" step="1" placeholder="30">
+          </div>
+        </div>
+        <button class="btn-add" onclick="addScenario()">+ Add Scenario</button>
+        <div class="error-msg" id="error-msg"></div>
+      </div>
+    </div>
+
+    <!-- Chart Panel -->
+    <div class="card">
+      <div class="card-title">Portfolio Value Over Time</div>
+      <div class="chart-wrapper">
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Scenarios Summary Table -->
+  <div class="card">
+    <div class="table-header">
+      <div class="card-title" style="margin-bottom:0">Scenarios</div>
+      <button class="btn-clear" onclick="clearAll()">Clear All</button>
+    </div>
+    <div id="table-container">
+      <div class="empty-state" id="empty-state">No scenarios yet. Add one above to get started.</div>
+      <table id="scenario-table" style="display:none">
+        <thead>
+          <tr>
+            <th>Scenario</th>
+            <th class="right">Initial</th>
+            <th class="right">Monthly</th>
+            <th class="right">Rate</th>
+            <th class="right">Years</th>
+            <th class="right">Final Value</th>
+            <th class="right">Total Contributed</th>
+            <th class="right">Total Gain</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Monthly Schedule -->
+  <div class="card" id="schedule-card" style="display:none">
+    <div class="card-title">Monthly Portfolio Schedule</div>
+    <div class="schedule-controls">
+      <label>Viewing scenario:</label>
+      <select id="schedule-select" onchange="rebuildSchedule()"></select>
+    </div>
+    <div class="schedule-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Month</th>
+            <th class="right">Opening Balance</th>
+            <th class="right">Contribution</th>
+            <th class="right">Investment Return</th>
+            <th class="right">Closing Balance</th>
+          </tr>
+        </thead>
+        <tbody id="schedule-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const COLORS = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#be185d','#65a30d'];
+
+  let scenarios = [];
+  let colorIndex = 0;
+
+  const ctx = document.getElementById('chart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'top', labels: { usePointStyle: true, padding: 16, font: { size: 13 } } },
+        tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${fmt(c.parsed.y)}` } }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Year', color: '#64748b', font: { size: 12 } },
+          grid: { color: '#f1f5f9' },
+          ticks: { color: '#64748b' }
+        },
+        y: {
+          title: { display: true, text: 'Portfolio Value', color: '#64748b', font: { size: 12 } },
+          grid: { color: '#f1f5f9' },
+          ticks: { color: '#64748b', callback: v => fmt(v) }
+        }
+      }
+    }
+  });
+
+  function fmt(v) {
+    if (v >= 1e6) return '$' + (v / 1e6).toFixed(2) + 'M';
+    if (v >= 1e3) return '$' + (v / 1e3).toFixed(1) + 'K';
+    return '$' + v.toFixed(0);
+  }
+
+  function fmtFull(v) {
+    return '$' + Math.round(v).toLocaleString();
+  }
+
+  // Yearly values for chart (index 0 = year 0 = opening)
+  function calcYearlyValues(initial, monthly, rate, years) {
+    const r = rate / 100 / 12;
+    const values = [initial];
+    for (let yr = 1; yr <= years; yr++) {
+      const n = yr * 12;
+      const fv = r === 0
+        ? initial + monthly * n
+        : initial * Math.pow(1 + r, n) + monthly * ((Math.pow(1 + r, n) - 1) / r);
+      values.push(fv);
+    }
+    return values;
+  }
+
+  // Month-by-month rows: { month, year, open, contribution, returnAmt, close }
+  function calcMonthlySchedule(initial, monthly, rate, years) {
+    const r = rate / 100 / 12;
+    const rows = [];
+    let balance = initial;
+    for (let m = 1; m <= years * 12; m++) {
+      const open = balance;
+      const returnAmt = open * r;
+      const close = open + returnAmt + monthly;
+      rows.push({ month: m, year: Math.ceil(m / 12), open, contribution: monthly, returnAmt, close });
+      balance = close;
+    }
+    return rows;
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-msg');
+    el.textContent = msg;
+    el.style.display = msg ? 'block' : 'none';
+  }
+
+  function addScenario() {
+    showError('');
+    const name    = document.getElementById('inp-name').value.trim() || `Scenario ${scenarios.length + 1}`;
+    const initial = parseFloat(document.getElementById('inp-initial').value);
+    const monthly = parseFloat(document.getElementById('inp-monthly').value);
+    const rate    = parseFloat(document.getElementById('inp-rate').value);
+    const years   = parseInt(document.getElementById('inp-years').value);
+
+    if (isNaN(initial) || initial < 0) return showError('Enter a valid initial investment (0 or more).');
+    if (isNaN(monthly) || monthly < 0) return showError('Enter a valid monthly contribution (0 or more).');
+    if (isNaN(rate)    || rate < 0 || rate > 100) return showError('Enter an annual return between 0 and 100.');
+    if (isNaN(years)   || years < 1 || years > 50) return showError('Enter a time period between 1 and 50 years.');
+
+    const color = COLORS[colorIndex % COLORS.length];
+    colorIndex++;
+
+    const id = Date.now();
+    const values   = calcYearlyValues(initial, monthly, rate, years);
+    const schedule = calcMonthlySchedule(initial, monthly, rate, years);
+
+    scenarios.push({ id, name, initial, monthly, rate, years, color, values, schedule });
+    rebuildChart();
+    rebuildSummaryTable();
+    rebuildScheduleSelector();
+    rebuildSchedule();
+
+    document.getElementById('inp-name').value = '';
+  }
+
+  function removeScenario(id) {
+    scenarios = scenarios.filter(s => s.id !== id);
+    rebuildChart();
+    rebuildSummaryTable();
+    rebuildScheduleSelector();
+    rebuildSchedule();
+  }
+
+  function clearAll() {
+    scenarios = [];
+    colorIndex = 0;
+    rebuildChart();
+    rebuildSummaryTable();
+    rebuildScheduleSelector();
+    rebuildSchedule();
+  }
+
+  function rebuildChart() {
+    const maxYears = scenarios.length ? Math.max(...scenarios.map(s => s.years)) : 0;
+    const labels = Array.from({ length: maxYears + 1 }, (_, i) => `Year ${i}`);
+    chart.data.labels = labels;
+    chart.data.datasets = scenarios.map(s => {
+      const padded = [...s.values];
+      while (padded.length < maxYears + 1) padded.push(null);
+      return {
+        label: s.name,
+        data: padded,
+        borderColor: s.color,
+        backgroundColor: s.color + '18',
+        borderWidth: 2.5,
+        pointRadius: 3,
+        pointHoverRadius: 6,
+        fill: false,
+        tension: 0.3,
+        spanGaps: false
+      };
+    });
+    chart.update();
+  }
+
+  function rebuildSummaryTable() {
+    const empty = document.getElementById('empty-state');
+    const table = document.getElementById('scenario-table');
+    const tbody = document.getElementById('table-body');
+
+    if (scenarios.length === 0) {
+      empty.style.display = 'block';
+      table.style.display = 'none';
+      return;
+    }
+    empty.style.display = 'none';
+    table.style.display = 'table';
+
+    tbody.innerHTML = scenarios.map(s => {
+      const finalVal = s.values[s.values.length - 1];
+      const totalIn  = s.initial + s.monthly * s.years * 12;
+      const gain     = finalVal - totalIn;
+      return `
+        <tr>
+          <td><div class="scenario-name-cell"><span class="scenario-dot" style="background:${s.color}"></span>${esc(s.name)}</div></td>
+          <td class="right">${fmtFull(s.initial)}</td>
+          <td class="right">${fmtFull(s.monthly)}/mo</td>
+          <td class="right">${s.rate}%</td>
+          <td class="right">${s.years} yr</td>
+          <td class="right"><strong>${fmtFull(finalVal)}</strong></td>
+          <td class="right">${fmtFull(totalIn)}</td>
+          <td class="right positive">+${fmtFull(gain)}</td>
+          <td><button class="btn-remove" onclick="removeScenario(${s.id})">Remove</button></td>
+        </tr>`;
+    }).join('');
+  }
+
+  function rebuildScheduleSelector() {
+    const sel  = document.getElementById('schedule-select');
+    const card = document.getElementById('schedule-card');
+
+    if (scenarios.length === 0) {
+      card.style.display = 'none';
+      return;
+    }
+
+    card.style.display = 'block';
+    const current = sel.value;
+    sel.innerHTML = scenarios.map(s =>
+      `<option value="${s.id}" ${s.id == current ? 'selected' : ''}>${esc(s.name)}</option>`
+    ).join('');
+
+    // If previously selected scenario was removed, default to first
+    if (!scenarios.find(s => s.id == sel.value)) sel.value = scenarios[0].id;
+  }
+
+  function rebuildSchedule() {
+    const sel = document.getElementById('schedule-select');
+    const id  = parseInt(sel.value);
+    const s   = scenarios.find(sc => sc.id === id);
+    if (!s) return;
+
+    const tbody = document.getElementById('schedule-body');
+    let lastYear = 0;
+    let html = '';
+
+    s.schedule.forEach(row => {
+      if (row.year !== lastYear) {
+        lastYear = row.year;
+        html += `<tr class="yr-separator"><td colspan="5">Year ${row.year}</td></tr>`;
+      }
+      html += `
+        <tr>
+          <td>Month ${row.month}</td>
+          <td class="right">${fmtFull(row.open)}</td>
+          <td class="right">${fmtFull(row.contribution)}</td>
+          <td class="right return-cell">+${fmtFull(row.returnAmt)}</td>
+          <td class="right"><strong>${fmtFull(row.close)}</strong></td>
+        </tr>`;
+    });
+
+    tbody.innerHTML = html;
+  }
+
+  function esc(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  document.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') addScenario(); });
+  });
+</script>
+</body>
+</html>
